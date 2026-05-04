@@ -58,9 +58,11 @@ def activity_logs(request):
     page, page_size = get_pagination_params(request)
     ctx = request.user_context
 
+    branch_id = ctx.get("branch_id")
+    total = _log_repo.count_logs(branch_id=branch_id)
     logs = _log_repo.get_logs(
-        branch_id=ctx.get("branch_id"),
+        branch_id=branch_id,
         limit=page_size,
         offset=(page - 1) * page_size,
     )
-    return paginated_response(data=logs, total=len(logs), page=page, page_size=page_size)
+    return paginated_response(data=logs, total=total, page=page, page_size=page_size)

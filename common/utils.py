@@ -32,11 +32,13 @@ def validate_password_strength(password: str) -> None:
         raise ValidationError(message="Password must be at least 8 characters long")
 
 
-def get_client_ip(request) -> str:
+def get_client_ip(request) -> str | None:
     x_forwarded_for = request.META.get("HTTP_X_FORWARDED_FOR")
     if x_forwarded_for:
-        return x_forwarded_for.split(",")[0].strip()
-    return request.META.get("REMOTE_ADDR", "")
+        ip = x_forwarded_for.split(",")[0].strip()
+        return ip or None
+    ip = request.META.get("REMOTE_ADDR", "")
+    return ip or None
 
 
 def get_pagination_params(request) -> tuple[int, int]:

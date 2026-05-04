@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 import jwt
 from django.conf import settings
 
-from common.exceptions import AuthenticationError, NotFoundError, ValidationError
+from common.exceptions import AuthenticationError, ConflictError, NotFoundError, ValidationError
 from common.utils import generate_uuid, validate_email, validate_password_strength
 from repositories.user_repository import UserRepository
 from repositories.activity_log_repository import ActivityLogRepository
@@ -37,6 +37,44 @@ def _make_refresh_token() -> str:
 
 
 class AuthService:
+    def register(self, email: str, password: str) -> dict:
+        email = validate_email(email)
+        validate_password_strength(password)
+
+        if _user_repo.find_by_email(email):
+            raise ConflictError("An account with this email already exists")
+
+        user = _user_repo.create_user(email=email, password=password)
+
+        access_token = _make_access_token(user)
+        refresh_token = _make_refresh_token()
+        expires_at = _now() + settings.JWT_REFRESH_TOKEN_EXPIRY
+        _user_repo.store_refresh_token(
+            user_id=str(user["id"]),
+            token=refresh_token,
+            branch_id=str(user["branch_id"]) if user.get("branch_id") else None,
+            expires_at=expires_at,
+        )
+
+        _log_repo.log(
+            action="register",
+            user_id=str(user["id"]),
+            branch_id=str(user["branch_id"]) if user.get("branch_id") else None,
+        )
+
+        logger.info("New user registered: %s", user["email"])
+
+        return {
+            "access": access_token,
+            "refresh": refresh_token,
+            "user": {
+                "id": str(user["id"]),
+                "email": user["email"],
+                "role": user.get("role"),
+                "branch_id": str(user["branch_id"]) if user.get("branch_id") else None,
+            },
+        }
+
     def login(self, email: str, password: str, ip_address: str | None = None) -> dict:
         email = validate_email(email)
 

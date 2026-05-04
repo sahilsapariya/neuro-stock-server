@@ -16,6 +16,19 @@ _auth_service = AuthService()
 @api_view(["POST"])
 @authentication_classes([])
 @permission_classes([AllowAny])
+def register(request):
+    validate_required_fields(request.data, ["email", "password"])
+
+    result = _auth_service.register(
+        email=request.data["email"],
+        password=request.data["password"],
+    )
+    return success_response(data=result, message="Account created successfully", http_status=201)
+
+
+@api_view(["POST"])
+@authentication_classes([])
+@permission_classes([AllowAny])
 def login(request):
     validate_required_fields(request.data, ["email", "password"])
 
