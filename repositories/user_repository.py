@@ -101,3 +101,17 @@ class UserRepository:
             "UPDATE refresh_tokens SET is_revoked = TRUE WHERE user_id = %s::uuid",
             [user_id],
         )
+
+    # ── User creation ──────────────────────────────────────────────────────
+
+    def create_user(self, email: str, password: str, role: str = "staff") -> dict:
+        """Hash password with bcrypt via pgcrypto and return the new user row."""
+        return execute_write_returning(
+            """
+            INSERT INTO users (id, email, password_hash, role, created_at, updated_at)
+            VALUES (gen_random_uuid(), %s, crypt(%s, gen_salt('bf')), %s,
+                    NOW(), NOW())
+            RETURNING id, email, role, branch_id
+            """,
+            [email, password, role],
+        )

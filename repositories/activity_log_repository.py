@@ -1,3 +1,5 @@
+import json
+
 from common.db import execute_write, execute_query, execute_one
 
 
@@ -12,7 +14,8 @@ class ActivityLogRepository:
         details: dict | None = None,
         ip_address: str | None = None,
     ) -> None:
-        import json
+        # Guard: empty string is not valid for inet cast
+        safe_ip = ip_address or None
 
         execute_write(
             """
@@ -26,7 +29,7 @@ class ActivityLogRepository:
                  %s,
                  CASE WHEN %s IS NULL THEN NULL ELSE %s::uuid END,
                  %s::jsonb,
-                 %s::inet)
+                 CASE WHEN %s IS NULL THEN NULL ELSE %s::inet END)
             """,
             [
                 user_id,
@@ -36,9 +39,33 @@ class ActivityLogRepository:
                 entity_id,
                 entity_id,
                 json.dumps(details) if details else None,
-                ip_address,
+                safe_ip,
+                safe_ip,
             ],
         )
+
+    def count_logs(
+        self,
+        branch_id: str | None = None,
+        user_id: str | None = None,
+        action: str | None = None,
+    ) -> int:
+        filters = []
+        params: list = []
+
+        if branch_id:
+            filters.append("branch_id = %s::uuid")
+            params.append(branch_id)
+        if user_id:
+            filters.append("user_id = %s::uuid")
+            params.append(user_id)
+        if action:
+            filters.append("action = %s")
+            params.append(action)
+
+        where = ("WHERE " + " AND ".join(filters)) if filters else ""
+        row = execute_one(f"SELECT COUNT(*) AS total FROM activity_logs {where}", params)
+        return int(row["total"]) if row else 0
 
     def get_logs(
         self,
